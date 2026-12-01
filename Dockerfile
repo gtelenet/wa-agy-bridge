@@ -32,7 +32,7 @@ ENV NODE_OPTIONS="--max-old-space-size=256"
 ENV DASHBOARD_HOST=0.0.0.0
 ENV WORKSPACE_DIR=/home/node/workspace
 ENV PERMISSION_MODE=full
-ENV AGY_MODEL="Gemini 3.8 Flash (Medium)"
+ENV AGY_MODEL="Gemini 3.6 Flash (Medium)"
 ENV STREAM_PROGRESS=true
 
 EXPOSE 7860

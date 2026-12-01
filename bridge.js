@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 import dotenv from "dotenv";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
@@ -470,9 +471,10 @@ function runAntigravityStreaming(jid, promptText, session, onProgress) {
     const cwd = fs.existsSync(session.workspace) ? session.workspace : defaultWorkspace;
     fs.mkdirSync(cwd, { recursive: true });
 
+    const { WA_AUTH_GZIP_B64, WA_AUTH_BASE64, ...cleanEnv } = process.env;
     const child = spawn(AGY_BIN, args, {
       cwd,
-      env: process.env,
+      env: cleanEnv,
       windowsHide: true,
     });
 
@@ -1349,27 +1351,43 @@ function releaseSingleInstanceLock() {
   }
 }
 
-// Restore WhatsApp credentials from WA_AUTH_BASE64 if running in a fresh cloud container
+// Restore WhatsApp credentials from WA_AUTH_GZIP_B64 or WA_AUTH_BASE64 if running in a fresh cloud container
 function restoreCloudAuthIfProvided() {
-  const b64 = (process.env.WA_AUTH_BASE64 || "").trim();
-  if (!b64) return;
+  const gzB64 = (process.env.WA_AUTH_GZIP_B64 || "").trim();
+  const rawB64 = (process.env.WA_AUTH_BASE64 || "").trim();
+  if (!gzB64 && !rawB64) return;
   const credsPath = path.join(AUTH_DIR, "creds.json");
   if (fs.existsSync(credsPath)) return;
   try {
     fs.mkdirSync(AUTH_DIR, { recursive: true });
-    const bundle = JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
+    const jsonStr = gzB64
+      ? zlib.gunzipSync(Buffer.from(gzB64, "base64")).toString("utf8")
+      : Buffer.from(rawB64, "base64").toString("utf8");
+    const bundle = JSON.parse(jsonStr);
     for (const [fileName, content] of Object.entries(bundle)) {
       const safe = path.basename(fileName);
       fs.writeFileSync(path.join(AUTH_DIR, safe), content, "utf8");
     }
-    logEvent("info", `Restored ${Object.keys(bundle).length} WhatsApp auth files from WA_AUTH_BASE64.`);
+    logEvent("info", `Restored ${Object.keys(bundle).length} WhatsApp auth files from cloud secret.`);
   } catch (err) {
-    logEvent("error", `Failed to decode WA_AUTH_BASE64: ${err.message}`);
+    logEvent("error", `Failed to decode cloud WhatsApp auth secret: ${err.message}`);
   }
+}
+
+// Keep Render free tier awake by periodically hitting external healthz URL
+function startKeepAliveLoop() {
+  const baseUrl = (process.env.KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
+  if (!baseUrl) return;
+  const target = `${baseUrl}/healthz`;
+  setInterval(() => {
+    fetch(target, { headers: { "User-Agent": "wa-agy-keepalive/2.0" } }).catch(() => {});
+  }, 8 * 60 * 1000);
+  logEvent("info", `Keep-alive ping active -> ${target} (every 8m)`);
 }
 
 restoreCloudAuthIfProvided();
 acquireSingleInstanceLock();
+startKeepAliveLoop();
 
 // Start local/cloud status dashboard if enabled
 if (dashboardPort > 0) {
