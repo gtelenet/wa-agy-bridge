@@ -1,0 +1,17 @@
+{
+  "name": "whatsapp-antigravity-bridge",
+  "version": "2.0.0",
+  "description": "Two-way personal WhatsApp QR bridge for Google Antigravity CLI",
+  "type": "module",
+  "main": "bridge.js",
+  "scripts": {
+    "start": "node bridge.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "dotenv": "^16.4.7",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

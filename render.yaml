@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: wa-agy-bridge
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: DASHBOARD_HOST
+        value: 0.0.0.0
+      - key: PERMISSION_MODE
+        value: full
+      - key: AGY_MODEL
+        value: Gemini 3.8 Flash (Medium)
+      - key: STREAM_PROGRESS
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DASHBOARD_PASSWORD
+        sync: false
