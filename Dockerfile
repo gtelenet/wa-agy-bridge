@@ -7,9 +7,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     python3 \
     bash \
-  && rm -rf /var/lib/apt/lists/*
+    tar \
+    gzip \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /app /home/node/workspace /home/node/.local/bin /home/node/.cache \
+  && chown -R node:node /app /home/node
 
-# Prepare app & workspace owned by UID 1000 (`node` user — compatible with Hugging Face Spaces & Render)
 WORKDIR /app
 COPY --chown=node:node package.json ./
 
@@ -19,8 +22,7 @@ ENV PATH="/home/node/.local/bin:/home/node/.gemini/bin:${PATH}"
 
 # Install Node dependencies and Antigravity CLI for Linux
 RUN npm install --omit=dev --no-audit --no-fund \
-  && curl -fsSL https://antigravity.google/cli/install.sh | bash \
-  && mkdir -p /home/node/workspace
+  && curl -fsSL https://antigravity.google/cli/install.sh | bash
 
 COPY --chown=node:node bridge.js dashboard.js docker-entrypoint.sh ./
 RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
