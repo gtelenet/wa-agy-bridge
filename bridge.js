@@ -1169,6 +1169,10 @@ let currentSock = null;
 let reconnectAttempt = 0;
 let reconnectTimer = null;
 
+const FALLBACK_WA_VERSION = (process.env.WA_WEB_VERSION || "2,3000,1056616254")
+  .split(",")
+  .map((n) => Number.parseInt(n.trim(), 10));
+
 async function connectWhatsApp() {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
   fs.mkdirSync(defaultWorkspace, { recursive: true });
@@ -1185,12 +1189,14 @@ async function connectWhatsApp() {
   }
 
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  let version;
+  let version = FALLBACK_WA_VERSION;
   try {
     const latest = await fetchLatestWaWebVersion();
-    version = latest.version;
+    if (latest?.isLatest && Array.isArray(latest.version)) {
+      version = latest.version;
+    }
   } catch {
-    version = undefined;
+    // Keep FALLBACK_WA_VERSION on cloud datacenter IPs where sw.js is filtered
   }
 
   bridgeState.connection = "connecting";
