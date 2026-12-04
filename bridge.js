@@ -23,8 +23,10 @@ dotenv.config({ path: path.join(__dirname, ".env") });
 const AUTH_DIR = path.join(__dirname, "auth_info");
 const SESSIONS_FILE = path.join(__dirname, "sessions.json");
 const PID_FILE = path.join(__dirname, ".bridge.pid");
-const BOT_HEADER = "🤖 *Ai Bondu*";
+const BOT_SIGNATURE = "🤖 *Ai Bondu*";
 const LEGACY_BOT_HEADER = "🤖 *Antigravity*";
+const botLabel = (process.env.BOT_LABEL || "").trim();
+const BOT_HEADER = botLabel ? `${BOT_SIGNATURE} [${botLabel}]` : BOT_SIGNATURE;
 const MAX_WA_CHUNK = 3800;
 const STREAM_EDIT_INTERVAL_MS = 2800;
 const MAX_MEDIA_BYTES = 64 * 1024 * 1024; // 64 MB safety cap for outgoing uploads
@@ -60,6 +62,10 @@ const defaultModel = (process.env.AGY_MODEL || "").trim();
 const defaultEffort = (process.env.AGY_EFFORT || "").trim();
 const defaultStreamProgress = (process.env.STREAM_PROGRESS || "true").toLowerCase() !== "false";
 const triggerPrefix = (process.env.TRIGGER_PREFIX || "").trim();
+const ignorePrefixes = (process.env.IGNORE_PREFIXES || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
 const printTimeout = (process.env.PRINT_TIMEOUT || "15m").trim();
 const dashboardPort = Number.parseInt(
   process.env.PORT || process.env.DASHBOARD_PORT || "3847",
@@ -1097,10 +1103,21 @@ function isAuthorizedMessage(sock, msg) {
 
 async function buildIncomingPrompt(sock, msg, session) {
   let text = extractText(msg.message);
-  if (text.startsWith(BOT_HEADER) || text.startsWith(LEGACY_BOT_HEADER)) return null;
+  if (text.startsWith(BOT_SIGNATURE) || text.startsWith(LEGACY_BOT_HEADER)) return null;
+
+  if (ignorePrefixes.length > 0 && text) {
+    const lower = text.toLowerCase();
+    if (ignorePrefixes.some((p) => lower === p || lower.startsWith(`${p} `) || lower.startsWith(`${p}\n`))) {
+      return null;
+    }
+  }
 
   if (triggerPrefix) {
-    if (!text.toLowerCase().startsWith(triggerPrefix.toLowerCase())) return null;
+    const lower = text.toLowerCase();
+    const p = triggerPrefix.toLowerCase();
+    if (!(lower === p || lower.startsWith(`${p} `) || lower.startsWith(`${p}\n`))) {
+      return null;
+    }
     text = text.slice(triggerPrefix.length).trim();
   }
 
@@ -1144,7 +1161,7 @@ async function buildIncomingPrompt(sock, msg, session) {
 
   // Include quoted message context if user replied to an earlier message (excluding bot's own giant header if desired)
   if (quotedText && !text.startsWith("/")) {
-    const cleanQuoted = quotedText.replace(BOT_HEADER, "").replace(LEGACY_BOT_HEADER, "").trim().slice(0, 1500);
+    const cleanQuoted = quotedText.replace(BOT_SIGNATURE, "").replace(LEGACY_BOT_HEADER, "").trim().slice(0, 1500);
     if (cleanQuoted) {
       parts.push(`Quoted WhatsApp message context:\n"""\n${cleanQuoted}\n"""`);
     }
